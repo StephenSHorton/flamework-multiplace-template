@@ -30,6 +30,17 @@ bun run lint              # eslint --fix + biome check --write
 bun run format            # biome format
 ```
 
+## Checks (run locally - no CI)
+
+There is no CI on PRs or pushes (saves GitHub Actions minutes). Before opening or merging a PR, or pushing to `main`, run these locally; all must pass:
+
+```bash
+bun install --frozen-lockfile
+bunx biome ci .           # Biome lint + format check (no writes)
+bun eslint places/        # ESLint
+bun run build             # rbxtsc build of both places
+```
+
 ## Layout
 
 ```
