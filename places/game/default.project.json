@@ -1,5 +1,6 @@
 {
 	"name": "game",
+	"servePlaceIds": [],
 	"globIgnorePaths": ["**/package.json", "**/tsconfig*.json"],
 	"tree": {
 		"$className": "DataModel",

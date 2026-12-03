@@ -10,21 +10,19 @@ Roblox multi-place template using **roblox-ts** + **Flamework** + **Charm** + **
 
 ```bash
 bun install               # install npm deps
-rokit install             # install Rojo at the pinned version
 
 bun run build             # build both places (lobby + game) — clean + emit
 bun run build:lobby
 bun run build:game
 
-bun run check:lobby       # incremental compile — no clean, safe alongside serve:*
+bun run check:lobby       # incremental compile — no clean
 bun run check:game
 
 bun run watch:lobby       # rebuilds the lobby on file change (incremental, no clean)
 bun run watch:game
 
-bun run serve:lobby       # Rojo on port 34872
-bun run serve:game        # Rojo on port 34873
-bun run serve:all         # both at once
+bun run serve             # one gate serve for both places; leave running
+bun run push:lobby        # deliver a build into Studio (push:game / push:all)
 
 bun run lint              # eslint --fix + biome check --write
 bun run format            # biome format
@@ -64,7 +62,7 @@ Break things into **small, named pieces** with maximum control:
 - Inside a model, keep **body, hardware, and interaction planes** as separate instances.
 - Prefer **ProceduralModel** generators (`OnGenerate`) so Size and attributes in Properties regenerate the object.
 - Prefer **EditableMesh** on `MeshPart`s for custom topology: recesses, arches, bevels, anything a box/wedge/cylinder can't do cleanly. Build vertices and triangles, then bake (`AssetService:CreateDataModelContentAsync` + `CreateMeshPartAsync`). Call `parameters.Pause()` before those yielding APIs.
-- Use primitive `Part`s only for simple collision, sensors, or hardware that already *is* a ball/cylinder.
+- Use primitive `Part`s only for simple collision, sensors, or hardware that already _is_ a ball/cylinder.
 - Never fill a volume with a solid slab and overlay decorations — they z-fight. Either cut the shape into the EditableMesh or abut non-overlapping pieces.
 - Never set `BasePart.Position` when assembling; always `CFrame` / `PivotTo` (Position depenetrates and refuses overlaps).
 - Play-mode instance edits do not persist — generate and author in Edit.
@@ -73,17 +71,17 @@ Break things into **small, named pieces** with maximum control:
 
 Use these — never reach across places with relative paths.
 
-| Alias              | Resolves to                            |
-|--------------------|----------------------------------------|
-| `@common/shared`   | `places/common/src/shared` (barrel)    |
-| `@common/server/*` | `places/common/src/server/*`           |
-| `@common/client/*` | `places/common/src/client/*`           |
-| `@lobby/shared`    | `places/lobby/src/shared` (barrel)     |
-| `@lobby/server/*`  | `places/lobby/src/server/*`            |
-| `@lobby/client/*`  | `places/lobby/src/client/*`            |
-| `@game/shared`     | `places/game/src/shared`               |
-| `@game/server/*`   | `places/game/src/server/*`             |
-| `@game/client/*`   | `places/game/src/client/*`             |
+| Alias              | Resolves to                         |
+| ------------------ | ----------------------------------- |
+| `@common/shared`   | `places/common/src/shared` (barrel) |
+| `@common/server/*` | `places/common/src/server/*`        |
+| `@common/client/*` | `places/common/src/client/*`        |
+| `@lobby/shared`    | `places/lobby/src/shared` (barrel)  |
+| `@lobby/server/*`  | `places/lobby/src/server/*`         |
+| `@lobby/client/*`  | `places/lobby/src/client/*`         |
+| `@game/shared`     | `places/game/src/shared`            |
+| `@game/server/*`   | `places/game/src/server/*`          |
+| `@game/client/*`   | `places/game/src/client/*`          |
 
 ## Composable Architecture (Core Principle)
 
@@ -103,11 +101,11 @@ This template is built around composable architecture. The multi-place layout ma
 
 ### Three-Tier Module Layout
 
-| Layer | Location | Purpose |
-|-------|----------|---------|
-| **Core** | `places/common/src/shared/core/` | Game-agnostic primitives (Clock, replication helpers) — reusable across projects |
-| **Domain** | `places/common/src/shared/{data,...}/` | Project-specific shared modules that follow the player across places |
-| **Place** | `places/<place>/src/shared/<place>/` | Place-local modules — die when the server dies |
+| Layer      | Location                               | Purpose                                                                          |
+| ---------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| **Core**   | `places/common/src/shared/core/`       | Game-agnostic primitives (Clock, replication helpers) — reusable across projects |
+| **Domain** | `places/common/src/shared/{data,...}/` | Project-specific shared modules that follow the player across places             |
+| **Place**  | `places/<place>/src/shared/<place>/`   | Place-local modules — die when the server dies                                   |
 
 Core never references Domain. Domain never references a specific Place's modules. Each Place freely composes Core and Domain.
 
@@ -159,20 +157,20 @@ Modules expose public methods or raise signals. No module should reach into anot
 
 When designing a new system, ask:
 
-| Question | If Yes → |
-|----------|----------|
-| Is this logic specific to one feature? | Put it in the component or place-local service |
-| Could multiple features use this? | Make it a generic service in `common/server/` |
-| Does the service name include a feature or place name? | Rename to be generic, or move it to that place |
-| Does the component delegate its core logic? | Refactor to be self-contained |
-| Is this state place-local or persistent? | Place-local → place atom; persistent → `Data` type |
+| Question                                               | If Yes →                                           |
+| ------------------------------------------------------ | -------------------------------------------------- |
+| Is this logic specific to one feature?                 | Put it in the component or place-local service     |
+| Could multiple features use this?                      | Make it a generic service in `common/server/`      |
+| Does the service name include a feature or place name? | Rename to be generic, or move it to that place     |
+| Does the component delegate its core logic?            | Refactor to be self-contained                      |
+| Is this state place-local or persistent?               | Place-local → place atom; persistent → `Data` type |
 
 ## Architecture
 
 ### Persistent vs transient data — keep them separate
 
 | Lives in         | Where it goes                          | Persists across teleport? |
-|------------------|----------------------------------------|---------------------------|
+| ---------------- | -------------------------------------- | ------------------------- |
 | `common/`        | `DataManager` atom, Lapis-backed       | ✅ yes                    |
 | `<place>/shared` | Place-local atom (`LobbyManager`, etc) | ❌ no                     |
 
@@ -212,9 +210,9 @@ The shared `Events`/`Functions` types live in `@common/shared/network`. Each Pla
 ```ts
 // places/lobby/src/shared/network.ts
 declare module "@common/shared" {
-  interface ServerToClientEvents {
-    lobby: { sync: (payload: LobbyReplicationPayload) => void };
-  }
+	interface ServerToClientEvents {
+		lobby: { sync: (payload: LobbyReplicationPayload) => void };
+	}
 }
 ```
 
@@ -236,56 +234,32 @@ Don't connect `Players.PlayerAdded` directly. Use:
 
 To test real persistence in Studio, change the constant to `false` (and accept that two Studio instances will fight over the same player's session lock).
 
-## Local Library Development (Windows + Rojo)
+## Studio sync (Gate)
 
-When developing an `@rbxts/*` library locally alongside this project, the standard pattern is to create a directory junction from `node_modules/@rbxts/<lib>/` to the library's repo. Rojo's filesystem watcher is unreliable across junctions (and across cross-directory `$path` references generally), so this template uses the **[rojo-push](https://github.com/StephenSHorton/rojo-push)** fork, which replaces auto-watch with a manual push trigger.
+[Gate](https://github.com/StephenSHorton/gate) replaces Rojo. Install: `rokit install` (pinned in `rokit.toml`), then `gate plugin install` once (Studio loads it on next start). The plugin auto-connects to a running `gate serve`.
 
-### Setup
+- One `bun run serve` handles both places. Each `places/<place>/default.project.json` must list its place in `servePlaceIds`, or serve refuses to start.
+- Nothing syncs on file change. After a build, `bun run push:<place>` (or `push:all`). `gate push` exits 0 ok, 1 error, 2 some scripts refused; `--dry-run --json` shows what would change.
+- Gate 3-way merges Studio edits and refuses clashes; never pass `--force` (it drops Studio edits) unless asked. `--adopt` takes over scripts an old Rojo sync left.
+- `gate status --json` shows what the serve holds.
+- The project files stay Rojo format: rbxtsc reads them to map output paths, and gate reads them to sync.
 
-Rokit installs the fork automatically — `rokit.toml` pins `rojo = "StephenSHorton/rojo-push@7.7.0-push.4"`. The binary name is still `rojo`, so VS Code Rojo plugin and the `serve:*` scripts keep working.
+### Local library development
 
-### Workflow
-
-```bash
-# Terminal 1 — leave running. Use one serve per Place.
-bun run serve:all    # lobby on 34872, game on 34873; both with --no-watch
-
-# After every library rebuild (in this repo OR a sibling library):
-cd ../<lib> && bun run build && cd - && rojo push --port 34872 && rojo push --port 34873
-# Or push to just the place(s) you care about.
-```
-
-`rojo push` re-snapshots the project from disk, computes a diff, and sends it to the Studio plugin via the connection that's already open. No watchers, no restarts, no missed events.
-
-### Project file structure (optional but recommended)
-
-When a library lives outside `node_modules/` (e.g., a sibling repo), point each Place's `default.project.json` at the real on-disk path so the project file is explicit about where Rojo should look:
+To develop an `@rbxts/*` library alongside this project, junction `node_modules/@rbxts/<lib>/` to the library repo, or point the project at the library's real `out/`:
 
 ```json
-"ReplicatedStorage": {
-  "rbxts_include": {
-    "$path": "../../include",
-    "node_modules": {
-      "$className": "Folder",
-      "@rbxts": {
-        "$path": "../../node_modules/@rbxts",
-        "<lib>": {
-          "$className": "Folder",
-          "out": {
-            "$path": "../../../<lib>/out"
-          }
-        }
-      }
-    }
-  }
+"@rbxts": {
+  "$path": "../../node_modules/@rbxts",
+  "<lib>": { "$className": "Folder", "out": { "$path": "../../../<lib>/out" } }
 }
 ```
 
-Path depth: each Place's `default.project.json` lives at `places/<place>/default.project.json`, so `../../` reaches the repo root and `../../../` reaches its parent directory (where sibling library repos live). Adjust if your library lives elsewhere. TypeScript still resolves through `node_modules/@rbxts/<lib>` for types; Rojo follows `$path` to the library's real `out/`. This is now an *organisational* choice — with rojo-push, the watcher's junction limitations no longer force you to do this.
+`../../` is the repo root, `../../../` its parent. After rebuilding the library, `bun run push:all`.
 
 ## Code style
 
-- **Tabs**, **double quotes** (Biome enforces). `@rbxts/biome-plugin-roblox-ts` covers the roblox-ts Grit rules (plugin paths listed in `biome.json` — Biome 2.5.9 still resolves `extends` plugin paths relative to the project). ESLint still runs `eslint-plugin-roblox-ts` for the type-aware leftovers. Node helper scripts under `scripts/` have the linter disabled.
+- **Tabs**, **double quotes** (Biome enforces). `@rbxts/biome-plugin-roblox-ts` covers the roblox-ts Grit rules (plugin paths listed in `biome.json` — Biome 2.6 still resolves `extends` plugin paths relative to the project). ESLint still runs `eslint-plugin-roblox-ts` for the type-aware leftovers. Node helper scripts under `scripts/` have the linter disabled.
 - Use `@rbxts/maid` for connection cleanup. Never manually track `RBXScriptConnection`s.
 - Prefer `produce` from `@rbxts/immut` for state mutations (already used by `DataManager.updateData`, `LobbyManager.updateState`). Charm 0.11 freezes atom values in Studio — never mutate a table you just read from an atom, and do not yield inside `effect()`.
 - Per-feature networking — define events on the place that owns them via module augmentation, not in a single monolith.
@@ -315,12 +289,14 @@ For per-player cleanup, use a `Map<Player, Maid>` and clear on `onPlayerRemoving
 1. Add it to `IS_PROFILE_DATA` (or `IS_PLAYER_DATA`) in `places/common/src/shared/data/types.ts`.
 2. Add the default value to `DEFAULT_PROFILE_DATA` (or `DEFAULT_PLAYER_DATA`).
 3. Append a migration to the `migrations` array in `places/common/src/server/data/store.service.ts`:
+
    ```ts
    migrations: [
      (data): Data => normalizeData(data as Partial<Data>),
      (data): Data => normalizeData(data as Partial<Data>),  // ← new entry
    ],
    ```
+
    `normalizeData` fills missing fields from defaults — works as a universal "added a new field" migration. For renames or transforms, write a custom migration before the normalize step.
 
 **Never edit existing migration entries** once they've shipped. Append only.
@@ -329,7 +305,7 @@ For per-player cleanup, use a `Map<Player, Maid>` and clear on `onPlayerRemoving
 
 1. Copy `places/game` to `places/<new>`, rename in `default.project.json`.
 2. Add `@<new>/*` to `tsconfig.base.json` paths.
-3. Add `build:<new>`, `watch:<new>`, `serve:<new>` to `package.json` with a fresh Rojo port.
+3. Add `build:<new>`, `watch:<new>`, `push:<new>` to `package.json`, add its project to `serve`, and set its `servePlaceIds`.
 4. Add a `<new>/src/shared/network.ts` with `declare module "@common/shared"` augmentations.
 5. Add the place ID to `places/common/src/shared/constants/places.ts`.
 
@@ -341,7 +317,4 @@ For per-player cleanup, use a `Map<Player, Maid>` and clear on `onPlayerRemoving
 - Don't pass player state via `TeleportData`; let it follow through Lapis.
 - Don't edit historical migration entries.
 - Don't merge persistent + transient state in the same atom.
-- Builds are safe to run alongside `serve:*` — with rojo-push (`--no-watch`),
-  the clean step's `rmSync` doesn't race the watcher. After a build, run
-  `rojo push --port 34872` (lobby) / `rojo push --port 34873` (game) to
-  sync the rebuilt output to Studio.
+- Don't expect a build to reach Studio by itself — run `bun run push:<place>` after it.

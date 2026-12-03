@@ -24,25 +24,28 @@ npx rbxtsc --production
 ## Compiler Options
 
 ### Watch Mode
+
 Automatically rebuilds on file changes. Best for development.
 
 ### Verbose Mode
+
 Shows detailed compilation steps. Good for debugging.
 
 ### Production Mode
+
 Optimizes output Luau code.
 
-## Rojo Integration
+## Studio sync (Gate)
 
 ```bash
-# Terminal 1: Compiler
-npx rbxtsc -w
+# Terminal 1: leave running (place IDs in each project's servePlaceIds)
+bun run serve
 
-# Terminal 2: Rojo
-rojo serve default.project.json
+# After a build
+bun run push:all
 ```
 
-In Roblox Studio: Plugins → Rojo → Connect
+The Gate plugin (`gate plugin install`, once) connects on its own.
 
 ## Publishing
 
@@ -55,5 +58,5 @@ In Roblox Studio: Plugins → Rojo → Connect
 
 **Compilation errors**: Check tsconfig.json syntax
 **Missing types**: Install @rbxts/types
-**Rojo not syncing**: Verify outDir matches project paths
+**Build not in Studio**: run `bun run push:<place>`; verify outDir matches project `$path`s
 **Performance issues**: Use production mode
