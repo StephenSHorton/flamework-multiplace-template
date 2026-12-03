@@ -15,7 +15,7 @@ A pre-configured template for Roblox multi-place experiences using **roblox-ts**
 Studio sync is [Gate](https://github.com/StephenSHorton/gate). Install it once:
 
 ```bash
-cargo install --git https://github.com/StephenSHorton/gate gate
+rokit install          # gate, pinned in rokit.toml
 gate plugin install   # Studio plugin; loads on next Studio start
 ```
 
@@ -72,12 +72,12 @@ Each Place's `tsconfig.build.json`:
 
 ```json
 {
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "outDir": "out",
-    "rootDirs": ["src", "../common/src"]
-  },
-  "include": ["src/**/*", "../common/src/**/*"]
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"outDir": "out",
+		"rootDirs": ["src", "../common/src"]
+	},
+	"include": ["src/**/*", "../common/src/**/*"]
 }
 ```
 

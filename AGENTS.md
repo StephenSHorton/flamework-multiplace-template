@@ -62,7 +62,7 @@ Break things into **small, named pieces** with maximum control:
 - Inside a model, keep **body, hardware, and interaction planes** as separate instances.
 - Prefer **ProceduralModel** generators (`OnGenerate`) so Size and attributes in Properties regenerate the object.
 - Prefer **EditableMesh** on `MeshPart`s for custom topology: recesses, arches, bevels, anything a box/wedge/cylinder can't do cleanly. Build vertices and triangles, then bake (`AssetService:CreateDataModelContentAsync` + `CreateMeshPartAsync`). Call `parameters.Pause()` before those yielding APIs.
-- Use primitive `Part`s only for simple collision, sensors, or hardware that already *is* a ball/cylinder.
+- Use primitive `Part`s only for simple collision, sensors, or hardware that already _is_ a ball/cylinder.
 - Never fill a volume with a solid slab and overlay decorations — they z-fight. Either cut the shape into the EditableMesh or abut non-overlapping pieces.
 - Never set `BasePart.Position` when assembling; always `CFrame` / `PivotTo` (Position depenetrates and refuses overlaps).
 - Play-mode instance edits do not persist — generate and author in Edit.
@@ -71,17 +71,17 @@ Break things into **small, named pieces** with maximum control:
 
 Use these — never reach across places with relative paths.
 
-| Alias              | Resolves to                            |
-|--------------------|----------------------------------------|
-| `@common/shared`   | `places/common/src/shared` (barrel)    |
-| `@common/server/*` | `places/common/src/server/*`           |
-| `@common/client/*` | `places/common/src/client/*`           |
-| `@lobby/shared`    | `places/lobby/src/shared` (barrel)     |
-| `@lobby/server/*`  | `places/lobby/src/server/*`            |
-| `@lobby/client/*`  | `places/lobby/src/client/*`            |
-| `@game/shared`     | `places/game/src/shared`               |
-| `@game/server/*`   | `places/game/src/server/*`             |
-| `@game/client/*`   | `places/game/src/client/*`             |
+| Alias              | Resolves to                         |
+| ------------------ | ----------------------------------- |
+| `@common/shared`   | `places/common/src/shared` (barrel) |
+| `@common/server/*` | `places/common/src/server/*`        |
+| `@common/client/*` | `places/common/src/client/*`        |
+| `@lobby/shared`    | `places/lobby/src/shared` (barrel)  |
+| `@lobby/server/*`  | `places/lobby/src/server/*`         |
+| `@lobby/client/*`  | `places/lobby/src/client/*`         |
+| `@game/shared`     | `places/game/src/shared`            |
+| `@game/server/*`   | `places/game/src/server/*`          |
+| `@game/client/*`   | `places/game/src/client/*`          |
 
 ## Composable Architecture (Core Principle)
 
@@ -101,11 +101,11 @@ This template is built around composable architecture. The multi-place layout ma
 
 ### Three-Tier Module Layout
 
-| Layer | Location | Purpose |
-|-------|----------|---------|
-| **Core** | `places/common/src/shared/core/` | Game-agnostic primitives (Clock, replication helpers) — reusable across projects |
-| **Domain** | `places/common/src/shared/{data,...}/` | Project-specific shared modules that follow the player across places |
-| **Place** | `places/<place>/src/shared/<place>/` | Place-local modules — die when the server dies |
+| Layer      | Location                               | Purpose                                                                          |
+| ---------- | -------------------------------------- | -------------------------------------------------------------------------------- |
+| **Core**   | `places/common/src/shared/core/`       | Game-agnostic primitives (Clock, replication helpers) — reusable across projects |
+| **Domain** | `places/common/src/shared/{data,...}/` | Project-specific shared modules that follow the player across places             |
+| **Place**  | `places/<place>/src/shared/<place>/`   | Place-local modules — die when the server dies                                   |
 
 Core never references Domain. Domain never references a specific Place's modules. Each Place freely composes Core and Domain.
 
@@ -157,20 +157,20 @@ Modules expose public methods or raise signals. No module should reach into anot
 
 When designing a new system, ask:
 
-| Question | If Yes → |
-|----------|----------|
-| Is this logic specific to one feature? | Put it in the component or place-local service |
-| Could multiple features use this? | Make it a generic service in `common/server/` |
-| Does the service name include a feature or place name? | Rename to be generic, or move it to that place |
-| Does the component delegate its core logic? | Refactor to be self-contained |
-| Is this state place-local or persistent? | Place-local → place atom; persistent → `Data` type |
+| Question                                               | If Yes →                                           |
+| ------------------------------------------------------ | -------------------------------------------------- |
+| Is this logic specific to one feature?                 | Put it in the component or place-local service     |
+| Could multiple features use this?                      | Make it a generic service in `common/server/`      |
+| Does the service name include a feature or place name? | Rename to be generic, or move it to that place     |
+| Does the component delegate its core logic?            | Refactor to be self-contained                      |
+| Is this state place-local or persistent?               | Place-local → place atom; persistent → `Data` type |
 
 ## Architecture
 
 ### Persistent vs transient data — keep them separate
 
 | Lives in         | Where it goes                          | Persists across teleport? |
-|------------------|----------------------------------------|---------------------------|
+| ---------------- | -------------------------------------- | ------------------------- |
 | `common/`        | `DataManager` atom, Lapis-backed       | ✅ yes                    |
 | `<place>/shared` | Place-local atom (`LobbyManager`, etc) | ❌ no                     |
 
@@ -210,9 +210,9 @@ The shared `Events`/`Functions` types live in `@common/shared/network`. Each Pla
 ```ts
 // places/lobby/src/shared/network.ts
 declare module "@common/shared" {
-  interface ServerToClientEvents {
-    lobby: { sync: (payload: LobbyReplicationPayload) => void };
-  }
+	interface ServerToClientEvents {
+		lobby: { sync: (payload: LobbyReplicationPayload) => void };
+	}
 }
 ```
 
@@ -236,7 +236,7 @@ To test real persistence in Studio, change the constant to `false` (and accept t
 
 ## Studio sync (Gate)
 
-[Gate](https://github.com/StephenSHorton/gate) replaces Rojo. Install: `cargo install --git https://github.com/StephenSHorton/gate gate`, then `gate plugin install` once (Studio loads it on next start). The plugin auto-connects to a running `gate serve`.
+[Gate](https://github.com/StephenSHorton/gate) replaces Rojo. Install: `rokit install` (pinned in `rokit.toml`), then `gate plugin install` once (Studio loads it on next start). The plugin auto-connects to a running `gate serve`.
 
 - One `bun run serve` handles both places. Each `places/<place>/default.project.json` must list its place in `servePlaceIds`, or serve refuses to start.
 - Nothing syncs on file change. After a build, `bun run push:<place>` (or `push:all`). `gate push` exits 0 ok, 1 error, 2 some scripts refused; `--dry-run --json` shows what would change.
@@ -289,12 +289,14 @@ For per-player cleanup, use a `Map<Player, Maid>` and clear on `onPlayerRemoving
 1. Add it to `IS_PROFILE_DATA` (or `IS_PLAYER_DATA`) in `places/common/src/shared/data/types.ts`.
 2. Add the default value to `DEFAULT_PROFILE_DATA` (or `DEFAULT_PLAYER_DATA`).
 3. Append a migration to the `migrations` array in `places/common/src/server/data/store.service.ts`:
+
    ```ts
    migrations: [
      (data): Data => normalizeData(data as Partial<Data>),
      (data): Data => normalizeData(data as Partial<Data>),  // ← new entry
    ],
    ```
+
    `normalizeData` fills missing fields from defaults — works as a universal "added a new field" migration. For renames or transforms, write a custom migration before the normalize step.
 
 **Never edit existing migration entries** once they've shipped. Append only.

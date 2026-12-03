@@ -24,12 +24,15 @@ npx rbxtsc --production
 ## Compiler Options
 
 ### Watch Mode
+
 Automatically rebuilds on file changes. Best for development.
 
 ### Verbose Mode
+
 Shows detailed compilation steps. Good for debugging.
 
 ### Production Mode
+
 Optimizes output Luau code.
 
 ## Studio sync (Gate)
