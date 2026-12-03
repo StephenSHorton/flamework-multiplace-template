@@ -13,7 +13,7 @@ A comprehensive skill for developing Roblox games with TypeScript using roblox-t
 Roblox-TS is a TypeScript-to-Luau compiler that allows you to write Roblox games using TypeScript's type safety, modern syntax, and tooling while compiling to performant Luau code.
 
 **What This Skill Covers:**
-- **Setup & Configuration**: Project initialization, tsconfig.json, Rojo integration
+- **Setup & Configuration**: Project initialization, tsconfig.json, Studio sync (Gate)
 - **Type-Safe Roblox API**: Working with Roblox services, instances, and datatypes
 - **TypeScript Features**: Using modern TypeScript with Roblox limitations
 - **Package Management**: Installing and using @rbxts packages from npm
@@ -162,7 +162,7 @@ function Button({ text, onClick }: Props) {
 ## When to Use This Skill
 
 - Setting up new roblox-ts projects
-- Configuring tsconfig.json or Rojo projects
+- Configuring tsconfig.json or project files
 - Converting Lua code to TypeScript
 - Working with type-safe Roblox APIs
 - Installing and using @rbxts packages
@@ -348,7 +348,7 @@ Roact.mount(<HealthBar />, playerGui);
 }
 ```
 
-**default.project.json (Rojo):**
+**default.project.json (Rojo format):**
 ```json
 {
   "name": "my-game",

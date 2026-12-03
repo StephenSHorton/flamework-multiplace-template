@@ -10,21 +10,19 @@ Roblox multi-place template using **roblox-ts** + **Flamework** + **Charm** + **
 
 ```bash
 bun install               # install npm deps
-rokit install             # install Rojo at the pinned version
 
 bun run build             # build both places (lobby + game) — clean + emit
 bun run build:lobby
 bun run build:game
 
-bun run check:lobby       # incremental compile — no clean, safe alongside serve:*
+bun run check:lobby       # incremental compile — no clean
 bun run check:game
 
 bun run watch:lobby       # rebuilds the lobby on file change (incremental, no clean)
 bun run watch:game
 
-bun run serve:lobby       # Rojo on port 34872
-bun run serve:game        # Rojo on port 34873
-bun run serve:all         # both at once
+bun run serve             # one gate serve for both places; leave running
+bun run push:lobby        # deliver a build into Studio (push:game / push:all)
 
 bun run lint              # eslint --fix + biome check --write
 bun run format            # biome format
@@ -236,56 +234,32 @@ Don't connect `Players.PlayerAdded` directly. Use:
 
 To test real persistence in Studio, change the constant to `false` (and accept that two Studio instances will fight over the same player's session lock).
 
-## Local Library Development (Windows + Rojo)
+## Studio sync (Gate)
 
-When developing an `@rbxts/*` library locally alongside this project, the standard pattern is to create a directory junction from `node_modules/@rbxts/<lib>/` to the library's repo. Rojo's filesystem watcher is unreliable across junctions (and across cross-directory `$path` references generally), so this template uses the **[rojo-push](https://github.com/StephenSHorton/rojo-push)** fork, which replaces auto-watch with a manual push trigger.
+[Gate](https://github.com/StephenSHorton/gate) replaces Rojo. Install: `cargo install --git https://github.com/StephenSHorton/gate gate`, then `gate plugin install` once (Studio loads it on next start). The plugin auto-connects to a running `gate serve`.
 
-### Setup
+- One `bun run serve` handles both places. Each `places/<place>/default.project.json` must list its place in `servePlaceIds`, or serve refuses to start.
+- Nothing syncs on file change. After a build, `bun run push:<place>` (or `push:all`). `gate push` exits 0 ok, 1 error, 2 some scripts refused; `--dry-run --json` shows what would change.
+- Gate 3-way merges Studio edits and refuses clashes; never pass `--force` (it drops Studio edits) unless asked. `--adopt` takes over scripts an old Rojo sync left.
+- `gate status --json` shows what the serve holds.
+- The project files stay Rojo format: rbxtsc reads them to map output paths, and gate reads them to sync.
 
-Rokit installs the fork automatically — `rokit.toml` pins `rojo = "StephenSHorton/rojo-push@7.7.0-push.4"`. The binary name is still `rojo`, so VS Code Rojo plugin and the `serve:*` scripts keep working.
+### Local library development
 
-### Workflow
-
-```bash
-# Terminal 1 — leave running. Use one serve per Place.
-bun run serve:all    # lobby on 34872, game on 34873; both with --no-watch
-
-# After every library rebuild (in this repo OR a sibling library):
-cd ../<lib> && bun run build && cd - && rojo push --port 34872 && rojo push --port 34873
-# Or push to just the place(s) you care about.
-```
-
-`rojo push` re-snapshots the project from disk, computes a diff, and sends it to the Studio plugin via the connection that's already open. No watchers, no restarts, no missed events.
-
-### Project file structure (optional but recommended)
-
-When a library lives outside `node_modules/` (e.g., a sibling repo), point each Place's `default.project.json` at the real on-disk path so the project file is explicit about where Rojo should look:
+To develop an `@rbxts/*` library alongside this project, junction `node_modules/@rbxts/<lib>/` to the library repo, or point the project at the library's real `out/`:
 
 ```json
-"ReplicatedStorage": {
-  "rbxts_include": {
-    "$path": "../../include",
-    "node_modules": {
-      "$className": "Folder",
-      "@rbxts": {
-        "$path": "../../node_modules/@rbxts",
-        "<lib>": {
-          "$className": "Folder",
-          "out": {
-            "$path": "../../../<lib>/out"
-          }
-        }
-      }
-    }
-  }
+"@rbxts": {
+  "$path": "../../node_modules/@rbxts",
+  "<lib>": { "$className": "Folder", "out": { "$path": "../../../<lib>/out" } }
 }
 ```
 
-Path depth: each Place's `default.project.json` lives at `places/<place>/default.project.json`, so `../../` reaches the repo root and `../../../` reaches its parent directory (where sibling library repos live). Adjust if your library lives elsewhere. TypeScript still resolves through `node_modules/@rbxts/<lib>` for types; Rojo follows `$path` to the library's real `out/`. This is now an *organisational* choice — with rojo-push, the watcher's junction limitations no longer force you to do this.
+`../../` is the repo root, `../../../` its parent. After rebuilding the library, `bun run push:all`.
 
 ## Code style
 
-- **Tabs**, **double quotes** (Biome enforces). `@rbxts/biome-plugin-roblox-ts` covers the roblox-ts Grit rules (plugin paths listed in `biome.json` — Biome 2.5.9 still resolves `extends` plugin paths relative to the project). ESLint still runs `eslint-plugin-roblox-ts` for the type-aware leftovers. Node helper scripts under `scripts/` have the linter disabled.
+- **Tabs**, **double quotes** (Biome enforces). `@rbxts/biome-plugin-roblox-ts` covers the roblox-ts Grit rules (plugin paths listed in `biome.json` — Biome 2.6 still resolves `extends` plugin paths relative to the project). ESLint still runs `eslint-plugin-roblox-ts` for the type-aware leftovers. Node helper scripts under `scripts/` have the linter disabled.
 - Use `@rbxts/maid` for connection cleanup. Never manually track `RBXScriptConnection`s.
 - Prefer `produce` from `@rbxts/immut` for state mutations (already used by `DataManager.updateData`, `LobbyManager.updateState`). Charm 0.11 freezes atom values in Studio — never mutate a table you just read from an atom, and do not yield inside `effect()`.
 - Per-feature networking — define events on the place that owns them via module augmentation, not in a single monolith.
@@ -329,7 +303,7 @@ For per-player cleanup, use a `Map<Player, Maid>` and clear on `onPlayerRemoving
 
 1. Copy `places/game` to `places/<new>`, rename in `default.project.json`.
 2. Add `@<new>/*` to `tsconfig.base.json` paths.
-3. Add `build:<new>`, `watch:<new>`, `serve:<new>` to `package.json` with a fresh Rojo port.
+3. Add `build:<new>`, `watch:<new>`, `push:<new>` to `package.json`, add its project to `serve`, and set its `servePlaceIds`.
 4. Add a `<new>/src/shared/network.ts` with `declare module "@common/shared"` augmentations.
 5. Add the place ID to `places/common/src/shared/constants/places.ts`.
 
@@ -341,7 +315,4 @@ For per-player cleanup, use a `Map<Player, Maid>` and clear on `onPlayerRemoving
 - Don't pass player state via `TeleportData`; let it follow through Lapis.
 - Don't edit historical migration entries.
 - Don't merge persistent + transient state in the same atom.
-- Builds are safe to run alongside `serve:*` — with rojo-push (`--no-watch`),
-  the clean step's `rmSync` doesn't race the watcher. After a build, run
-  `rojo push --port 34872` (lobby) / `rojo push --port 34873` (game) to
-  sync the rebuilt output to Studio.
+- Don't expect a build to reach Studio by itself — run `bun run push:<place>` after it.

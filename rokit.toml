@@ -1,5 +1,6 @@
+# Gate (Studio sync) isn't on rokit yet. Install it with:
+#   cargo install --git https://github.com/StephenSHorton/gate gate
 [tools]
-rojo = "StephenSHorton/rojo-push@7.7.0-push.4"
 
 [trust]
 allow-list = ["StephenSHorton"]

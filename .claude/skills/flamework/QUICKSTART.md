@@ -232,7 +232,7 @@ npm run watch
 
 # Open in Roblox Studio
 # Files will compile to out/ directory
-# Sync with Rojo or manually
+# Sync with gate push
 ```
 
 ## Next Steps

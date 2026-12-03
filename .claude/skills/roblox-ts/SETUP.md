@@ -50,7 +50,7 @@ my-roblox-game/
 ├── out/                         # Compiled Luau (gitignored)
 ├── include/                     # Static assets
 ├── node_modules/                # Dependencies
-├── default.project.json         # Rojo project file
+├── default.project.json         # Rojo-format project file
 ├── tsconfig.json               # TypeScript config
 └── package.json                # npm config
 ```
@@ -166,9 +166,9 @@ Complete configuration with comments:
 - `types`: Explicitly include type packages
 - `typeRoots`: Where to find type definitions
 
-### default.project.json (Rojo)
+### default.project.json (Rojo format, read by rbxtsc and Gate)
 
-Basic Rojo configuration:
+Basic configuration:
 
 ```json
 {
@@ -207,7 +207,7 @@ Basic Rojo configuration:
 }
 ```
 
-### Advanced Rojo Configuration
+### Advanced project configuration
 
 With shared code and StarterGui:
 
@@ -351,17 +351,17 @@ npx rbxtsc -w
 # [12:00:02 PM] Found 0 errors. Watching for file changes.
 ```
 
-### Using with Rojo
+### Syncing to Studio (Gate)
 
 ```bash
 # Terminal 1: TypeScript compiler
-npx rbxtsc -w
+bun run watch:lobby
 
-# Terminal 2: Rojo serve
-rojo serve default.project.json
+# Terminal 2: leave running
+bun run serve
 
-# In Roblox Studio:
-# Plugins -> Rojo -> Connect
+# After changes compile
+bun run push:lobby
 ```
 
 ### VSCode Integration
@@ -408,7 +408,6 @@ rojo serve default.project.json
 {
   "recommendations": [
     "roblox-ts.vscode-roblox-ts",
-    "evaera.vscode-rojo",
     "sumneko.lua",
     "dbaeumer.vscode-eslint",
     "esbenp.prettier-vscode"
@@ -529,10 +528,10 @@ Thumbs.db
 - Install: `npm install @rbxts/types @rbxts/compiler-types`
 - Check `types` array in tsconfig.json
 
-**Rojo not syncing compiled files:**
-- Check `outDir` in tsconfig.json matches Rojo paths
-- Verify Rojo is serving correct project file
-- If using rojo-push (`rojo serve --no-watch`), run `rojo push` after building. Restarts are rarely needed; the push trigger replaces watcher-driven updates.
+**Compiled files not in Studio:**
+- Gate doesn't watch files: run `bun run push:<place>` after building
+- Check `outDir` in tsconfig.json matches the project's `$path`s
+- Check the place ID is in the project's `servePlaceIds`
 
 **Watch mode not detecting changes:**
 - Check file is inside `rootDir`

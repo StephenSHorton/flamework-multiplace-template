@@ -4,7 +4,7 @@ A pre-configured template for Roblox multi-place experiences using **roblox-ts**
 
 ## What you get
 
-- **Two Places, one repo.** `places/lobby` and `places/game` build independently, sync to Studio independently.
+- **Two Places, one repo.** `places/lobby` and `places/game` build independently; one `gate serve` syncs both.
 - **Shared code via `rootDirs`.** `places/common/src` is virtually merged into each Place at compile time. Each Place's `default.project.json` mounts the compiled `common/` output as a sibling folder under `ServerScriptService`, `ReplicatedStorage`, and `StarterPlayerScripts`.
 - **DataStore-as-handoff.** Player data follows the player across Places via Lapis session-lock-stealing — `preflushPlayer` flushes the latest state before every `TeleportService.TeleportAsync`. No `TeleportData` payload, no size limit, no tampering risk.
 - **Per-Place transient state.** Lobby countdown, game round timer — each Place owns its own atoms and replication channel. Persistent player data lives in `common`.
@@ -12,37 +12,29 @@ A pre-configured template for Roblox multi-place experiences using **roblox-ts**
 
 ## Quick start
 
+Studio sync is [Gate](https://github.com/StephenSHorton/gate). Install it once:
+
+```bash
+cargo install --git https://github.com/StephenSHorton/gate gate
+gate plugin install   # Studio plugin; loads on next Studio start
+```
+
+Put each Place ID in its project's `servePlaceIds` (`places/lobby/default.project.json`, `places/game/default.project.json`), e.g. `"servePlaceIds": [1234567890]`. Gate refuses to serve without it, so a push never lands in the wrong place.
+
 ```bash
 bun install
-rokit install   # installs Rojo at the version pinned in rokit.toml
-bun run build   # builds both places
+bun run build       # builds both places
+bun run serve       # one gate serve for both places; leave it running
+bun run push:all    # after each build (or push:lobby / push:game)
 ```
 
-Then in two terminals:
+The plugin connects to the running serve on its own. Gate merges Studio edits instead of overwriting them and refuses clashes (`gate push --force` replaces them). Scripts an earlier Rojo sync left need `gate push --adopt` once.
+
+### Watch mode
 
 ```bash
-bun run serve:lobby   # rojo on :34872
-bun run serve:game    # rojo on :34873
-```
-
-Or one terminal:
-
-```bash
-bun run serve:all
-```
-
-In Studio, install the Rojo plugin and connect each Place file to the matching port.
-
-> This template ships [rojo-push](https://github.com/StephenSHorton/rojo-push) (`rokit.toml` pins `StephenSHorton/rojo-push@7.7.0-push.4`). `serve:*` scripts run with `--no-watch`. After a build, run `bun run push:lobby` / `bun run push:game` / `bun run push:all` to sync to Studio. The watcher is intentionally disabled because filesystem events are unreliable across Windows junctions and cross-directory `$path` references.
-
-### Watch mode (incremental compile, no push)
-
-```bash
-bun run watch:lobby   # rbxtsc -w; doesn't push to Studio
-bun run watch:game
-
-# After changes are saved, push to Studio:
-bun run push:lobby    # or push:game / push:all
+bun run watch:lobby   # rbxtsc -w; doesn't push
+bun run push:lobby    # push when ready
 ```
 
 ## Layout
@@ -152,7 +144,7 @@ The handoff sidesteps Roblox's `TeleportData` (size-limited, tamper-able). Playe
 
 ## Before you ship
 
-1. **Edit `places/common/src/shared/constants/places.ts`** — replace the placeholder `0`s with real Roblox Place IDs.
+1. **Edit `places/common/src/shared/constants/places.ts`** — replace the placeholder `0`s with real Roblox Place IDs (same IDs as each project's `servePlaceIds`).
 2. **Set `COLLECTION_NAME`** if you want a different DataStore key namespace.
 3. **Add migrations** to `places/common/src/server/data/store.service.ts` whenever the `Data` type changes — append-only, never edit existing entries.
 4. **Test in production** with `USE_MOCK_DATA = false` (or just let it auto-fall back to real DataStore outside Studio).
@@ -161,7 +153,7 @@ The handoff sidesteps Roblox's `TeleportData` (size-limited, tamper-able). Playe
 
 1. Copy `places/lobby` to `places/<new>` (rename the place name in `default.project.json`).
 2. Add a `@<new>/*` path alias to `tsconfig.base.json`.
-3. Add `build:<new>`, `watch:<new>`, `serve:<new>` scripts to `package.json` with a unique Rojo port.
+3. Add `build:<new>`, `watch:<new>`, `push:<new>` scripts to `package.json`, add `--project places/<new>/default.project.json` to `serve`, and set its `servePlaceIds`.
 4. Augment networking in `places/<new>/src/shared/network.ts` via `declare module "@common/shared"`.
 5. Add the Place ID to `places/common/src/shared/constants/places.ts`.
 
