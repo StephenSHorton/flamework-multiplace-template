@@ -13,3 +13,5 @@ places/*/src/client/net.d.ts
 .jest-roblox/
 places/*/.jest-roblox/
 coverage/
+.gate/
+sourcemap.json
