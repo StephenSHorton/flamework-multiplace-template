@@ -11,24 +11,24 @@ export const order = 30;
 
 const ROUND_DURATION = 60;
 let sinceTick = 0;
-let returning = false;
-
 function returnToLobby(): void {
 	const players = Players.GetPlayers().filter(isLoaded);
-	if (returning || players.size() === 0 || PLACE_IDS.LOBBY === 0) return;
-	returning = true;
+	if (players.size() > 0 && PLACE_IDS.LOBBY !== 0) {
+		// Write the latest data to the Lapis document before the lobby server
+		// steals the session lock.
+		for (const player of players) preflush(player);
 
-	// Write the latest data to the Lapis document before the lobby server
-	// steals the session lock.
-	for (const player of players) preflush(player);
-
-	const [ok, err] = pcall(() =>
-		TeleportService.TeleportAsync(PLACE_IDS.LOBBY, players),
-	);
-	if (!ok) {
-		warn(`[round] return to lobby failed: ${tostring(err)}`);
-		returning = false;
+		const [ok, err] = pcall(() =>
+			TeleportService.TeleportAsync(PLACE_IDS.LOBBY, players),
+		);
+		if (!ok) warn(`[round] return to lobby failed: ${tostring(err)}`);
 	}
+	// Teleported players leave on their own; anyone still here (skipped,
+	// failed, or data not loaded yet) plays the next round.
+	GameManager.updateState((state) => {
+		state.timeRemaining = ROUND_DURATION;
+		state.phase = "active";
+	});
 }
 
 function tick(): void {

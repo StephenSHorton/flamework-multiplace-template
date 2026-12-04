@@ -15,16 +15,22 @@ let sinceTick = 0;
 function teleportPlayers(): void {
 	// Only players whose data has loaded; the rest go next round.
 	const players = Players.GetPlayers().filter(isLoaded);
-	if (players.size() === 0 || PLACE_IDS.GAME === 0) return;
+	if (players.size() > 0 && PLACE_IDS.GAME !== 0) {
+		// Write the latest data to the Lapis document before the game server
+		// steals the session lock.
+		for (const player of players) preflush(player);
 
-	// Write the latest data to the Lapis document before the game server
-	// steals the session lock.
-	for (const player of players) preflush(player);
-
-	const [ok, err] = pcall(() =>
-		TeleportService.TeleportAsync(PLACE_IDS.GAME, players),
-	);
-	if (!ok) warn(`[lobby] teleport failed: ${tostring(err)}`);
+		const [ok, err] = pcall(() =>
+			TeleportService.TeleportAsync(PLACE_IDS.GAME, players),
+		);
+		if (!ok) warn(`[lobby] teleport failed: ${tostring(err)}`);
+	}
+	// Teleported players leave on their own; anyone still here (skipped,
+	// failed, or data not loaded yet) starts the next countdown.
+	LobbyManager.updateState((state) => {
+		state.countdown = LOBBY_COUNTDOWN;
+		state.phase = "waiting";
+	});
 }
 
 function tick(): void {
@@ -34,14 +40,8 @@ function tick(): void {
 		const players = Players.GetPlayers().size();
 		state.players = players;
 
-		// Stay in 'teleporting' until everyone has left, then reset.
-		if (state.phase === "teleporting") {
-			if (players === 0) {
-				state.countdown = LOBBY_COUNTDOWN;
-				state.phase = "waiting";
-			}
-			return;
-		}
+		// teleportPlayers resets the phase once its attempt is done.
+		if (state.phase === "teleporting") return;
 
 		if (players === 0) {
 			state.countdown = LOBBY_COUNTDOWN;
