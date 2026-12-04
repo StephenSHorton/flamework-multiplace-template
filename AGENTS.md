@@ -98,7 +98,7 @@ export function start() {} // own thread, may yield
 export function step(dt: number) {} // per frame, in order
 ```
 
-`main.server.ts` / `main.client.ts` call `load(systemsOf(script), scheduler)`: common's `systems` and the place's are loaded as one list, sorted by `order`. All `init`s run, every `step` goes to the `Scheduler` (Heartbeat on the server, RenderStepped on the client, each wrapped in a profiler label and pcall), then every `start` is spawned. A system that throws while being required or in `init` is warned about (`[loader] <name> failed in <phase>`) and dropped, with no step and no start; a throwing `start` is warned about too. The rest keep loading. Register hooks (`onPlayerAdded`, `addSync`) in `init`.
+`main.server.ts` / `main.client.ts` call `load(systemsOf(script), scheduler)`: common's `systems` and the place's are loaded as one list, sorted by `order`. All `init`s run, every `step` goes to the `Scheduler` (Heartbeat on the server, RenderStepped on the client, each wrapped in a profiler label and pcall), then every `start` is spawned. A system that throws while being required or in `init` is reported as an error with its traceback (`[loader] <name> failed in <phase>: ...`, raised in its own thread so it shows red and reaches the game's error reports) and dropped, with no step and no start; a throwing `start` is reported the same way. The rest keep loading. Register hooks (`onPlayerAdded`, `addSync`) in `init`.
 
 Server order: players 0, data 10, sync 20, lobby/round/spinners 30. Client order: sync 0, lobby/round 10, spinners 30, ui 50.
 
@@ -133,7 +133,7 @@ Server order: players 0, data 10, sync 20, lobby/round/spinners 30. Client order
 
 - `common/src/server/systems/data.ts`: one Lapis document per player. An `effect` writes every `DataManager` change to it; play time is stamped before close. Migrations are append-only.
 - In Studio a mock store is used (`USE_MOCK_DATA = RunService.IsStudio()`), so two Studio instances can teleport-test without lock fights.
-- Where DataStores are unavailable (an unpublished place copy, `game.PlaceId == 0`, or `GetDataStore` throws), Lapis gets an in-memory DataStoreService (`common/src/server/data/memory-store.ts`, via `setConfig({ dataStoreService })`) and the server warns that nothing is saved.
+- In Studio, where DataStores are unavailable (an unpublished place copy, `game.PlaceId == 0`, or `GetDataStore` throws), Lapis gets an in-memory DataStoreService (`common/src/server/data/memory-store.ts`, via `setConfig({ dataStoreService })`) and the server warns that nothing is saved. A live server never uses it: there a DataStore failure stays an error rather than silently not saving.
 - Before `TeleportService.TeleportAsync`, call `preflush(player)` for each player: it stamps play time and the effect writes the latest data. The destination server steals the session lock and reads it. Teleport only players where `isLoaded(player)`. Never carry player state in TeleportData.
 - Real place ids go in `places/common/src/shared/constants/places.ts`.
 
