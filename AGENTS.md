@@ -12,7 +12,7 @@ Bun runs everything (`bunfig.toml` sets `[run] bun = true`, so rbxtsc, eslint an
 
 ```bash
 bun install
-rokit install           # gate, blink, jest-roblox (rokit.toml)
+rokit install           # gate, blink (rokit.toml)
 bun run build           # both places: build hash + Blink, then rbxtsc
 bun run build:lobby     # one place (build:game)
 bun run check:lobby     # same without cleaning out/ (check:game)
@@ -73,7 +73,7 @@ places/
 │       ├── client/          state.ts (playerData), systems/sync, ui/Coins
 │       └── shared/          loader, scheduler, data/, sync.ts, constants/places.ts
 ├── lobby/                   a place
-│   ├── default.project.json, test.project.json, jest.config.json, tsconfig*.json
+│   ├── default.project.json, test.project.json, tsconfig*.json
 │   └── src/
 │       ├── server/          main.server.ts, systems/lobby (countdown, teleport)
 │       ├── client/          main.client.ts, systems/{lobby,ui}, ui/App
@@ -143,12 +143,14 @@ Use `@rbxts/janitor` for connections and instances. `players.ts` gives each play
 
 ## Tests
 
-Specs sit beside the code (`foo.spec.ts`, `.spec.tsx` for Vide) and import from `@rbxts/jest-globals`. Each place runs its own specs plus common's with [jest-roblox-cli](https://github.com/christopher-buss/jest-roblox-cli) (`studio-cli` backend: a hidden Studio of its own, Run mode, a place built from `places/<place>/test.project.json`). It never touches an open Studio or Team Create.
+Specs sit beside the code (`foo.spec.ts`, `.spec.tsx` for Vide) and import from `@rbxts/jest-globals`. Each place runs its own specs plus common's with `gate test --project places/<place>/test.project.json`: the running `gate serve` makes a fresh test place from gate's blank template, starts a hidden Studio on it, pushes the place's test project into it, runs Jest in Run mode and then kills the Studio and deletes the place. It never touches an open Studio, a copy or Team Create.
 
-- PC: `hearth run -- bun run test` (or `test:lobby` / `test:game`). One run at a time per machine.
-- Run `jest-roblox` from the place folder; its paths are relative to the working folder.
-- Mac (no Studio): `cd places/<place> && jest-roblox --backend open-cloud` against a scratch universe, never the real game.
-- Exit codes: 0 pass, 1 failed, 2 config/backend error, 3 Roblox failed. Output: `places/<place>/.jest-roblox/last-run.log`.
+- `gate serve` must be running (`bun run serve`); without it `gate test` exits 1 "gate test needs a running gate serve".
+- PC: `hearth run -- bun run test` (or `test:lobby` / `test:game`: build the place, then `gate test --project ...`). A test Studio takes one of serve's `maxStudios` slots; with none free `gate test` exits 1, or add `--wait`.
+- Exit codes: 0 every test passed, 2 a test failed or a spec file failed to load, 1 the tests couldn't run (no serve, no slot, Studio didn't start, timeout).
+- `gate test --json` prints one JSON object: `numPassed`, `numFailed`, `numTotal`, `tests`, `failures`, `suiteErrors`, `error`, `exitCode`.
+- gate applies the roblox-ts#3011 RuntimeLib patch to the test push only; `include/` and real places are untouched.
+- Specs run on the server: no `LocalPlayer`. Pass players, atoms and sources in.
 
 Details: `.claude/skills/tests/SKILL.md`.
 

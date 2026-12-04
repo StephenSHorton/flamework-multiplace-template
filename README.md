@@ -6,7 +6,7 @@ A multi-place Roblox template in roblox-ts: a `lobby` and a `game` place sharing
 
 ```bash
 bun install
-rokit install          # gate, blink, jest-roblox (rokit.toml)
+rokit install          # gate, blink (rokit.toml)
 gate plugin install    # once; restart Studio
 ```
 
