@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint";
 
 export default defineConfig(
 	{
-		ignores: ["out/**"],
+		ignores: ["out/**", "places/*/out/**", "places/*/src/*/net.d.ts"],
 	},
 	eslint.configs.recommended,
 	...tseslint.configs.recommended,

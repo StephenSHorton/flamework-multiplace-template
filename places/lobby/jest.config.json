@@ -1,0 +1,7 @@
+{
+	"backend": "studio-cli",
+	"rojoProject": "test.project.json",
+	"placeFile": ".jest-roblox/test.rbxl",
+	"jestPath": "ReplicatedStorage/rbxts_include/node_modules/@rbxts/jest/src",
+	"outputFile": ".jest-roblox/result.json"
+}

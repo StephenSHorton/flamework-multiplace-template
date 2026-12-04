@@ -6,3 +6,6 @@ export const lobbyAtom = atom<LobbyState>({
 	players: 0,
 	phase: "waiting",
 });
+
+/** charm-sync key for lobbyAtom. */
+export const LOBBY_SYNC_KEY = "lobby";

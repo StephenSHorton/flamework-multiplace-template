@@ -1,0 +1,13 @@
+-- Networking every place has. `bun run net` (also build and watch) writes
+-- places/common/src/{server,client}/net.luau, each with a .d.ts beside it.
+-- Each .blink has its own RemoteScope, so its remotes never clash with a place's.
+option Typescript = true
+option RemoteScope = "COMMON"
+option ServerOutput = "../src/server/net.luau"
+option ClientOutput = "../src/client/net.luau"
+option Casing = Pascal
+
+-- Charm state sync (@rbxts/charm-sync). Payloads are SyncPayload[]; `unknown`
+-- travels as a plain remote argument, the form charm-sync is built for.
+event Sync { From: Server, Type: Reliable, Call: ManyAsync, Data: unknown }
+event SyncReady { From: Client, Type: Reliable, Call: SingleAsync }
