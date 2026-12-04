@@ -1,0 +1,17 @@
+-- Game place networking. Writes places/game/src/{server,client}/net.luau + .d.ts.
+-- Shared structs: put them in a types-only .blink in places/common/net and
+-- `import` it here (an import copies events too, so keep events out of it).
+option Typescript = true
+option RemoteScope = "GAME"
+option ServerOutput = "../src/server/net.luau"
+option ClientOutput = "../src/client/net.luau"
+option Casing = Pascal
+
+-- jecs example: spinner entity state, a full snapshot at 10 Hz.
+struct SpinnerState {
+	Id: u16,
+	Position: vector,
+	Angle: f32,
+	Speed: f32,
+}
+event Spinners { From: Server, Type: Unreliable, Call: ManyAsync, Data: SpinnerState[] }

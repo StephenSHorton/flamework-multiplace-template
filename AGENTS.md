@@ -1,56 +1,51 @@
 # AGENTS.md
 
-This file provides guidance to agents working in this repository.
+Guidance for agents working in this repository.
 
-## Project Overview
+## Project
 
-Roblox multi-place template using **roblox-ts** + **Flamework** + **Charm** + **Lapis** + **Squash**. Two Places (`lobby`, `game`) share a `common` module via TypeScript `rootDirs`.
+A multi-place Roblox template in **roblox-ts**. Two places (`lobby`, `game`) share `places/common` through TypeScript `rootDirs`. Stack: plain modules + a start-up loader, **jecs** for world entities, **Blink** for all networking, **Charm** atoms for state (synced with **charm-sync**), **Vide** for UI, **Lapis** for saving, **Janitor** for cleanup. No framework, no compiler plugin. Same patterns as roblox-ts-template, per place.
 
 ## Commands
 
+Bun runs everything (`bunfig.toml` sets `[run] bun = true`, so rbxtsc, eslint and biome run on Bun even where Node is installed).
+
 ```bash
-bun install               # install npm deps
-
-bun run build             # build both places (lobby + game) — clean + emit
-bun run build:lobby
-bun run build:game
-
-bun run check:lobby       # incremental compile — no clean
-bun run check:game
-
-bun run watch:lobby       # rebuilds the lobby on file change (incremental, no clean)
-bun run watch:game
-
-bun run serve             # one gate serve for both places; leave running
-bun run push:lobby        # deliver a build into Studio (push:game / push:all)
-
-bun run lint              # eslint --fix + biome check --write
-bun run format            # biome format
+bun install
+rokit install           # gate, blink, jest-roblox (rokit.toml)
+bun run build           # both places: build hash + Blink, then rbxtsc
+bun run build:lobby     # one place (build:game)
+bun run check:lobby     # same without cleaning out/ (check:game)
+bun run watch:lobby     # Blink --watch + rbxtsc -w for one place; stop with Ctrl+C
+bun run net             # Blink only, every place
+bun run test            # specs of both places in a hidden Studio (test:lobby, test:game)
+bun run lint            # eslint --fix, biome --write
 ```
+
+## Studio sync (Gate)
+
+[Gate](https://github.com/StephenSHorton/gate) syncs each place's `out/` into Studio. It reads `places/<place>/default.project.json` (Rojo format, which rbxtsc also needs).
+
+```bash
+gate plugin install     # once; restart Studio
+bun run serve           # one gate serve for both places, leave running
+bun run build && bun run push:all   # or push:lobby / push:game
+```
+
+- Each project's `servePlaceIds` must list its place id, or `gate serve` refuses to start.
+- Studio edits are merged, not overwritten. Clashes are refused: `gate push` exits 2 and names them. Never pass `--force` unless asked. `--dry-run --json` previews; `gate status --json` shows what the serve holds.
+- Nothing syncs on file change: push after a build.
 
 ## Checks (run locally - no CI)
 
-There is no CI on PRs or pushes (saves GitHub Actions minutes). Before opening or merging a PR, or pushing to `main`, run these locally; all must pass:
-
 ```bash
 bun install --frozen-lockfile
-bunx biome ci .           # Biome lint + format check (no writes)
-bun eslint places/        # ESLint
-bun run build             # rbxtsc build of both places
+bun run build
+bunx biome ci .
+bun eslint places/
+hearth run -- bun run test      # PC; see Tests
+gate push --project places/<place>/default.project.json --dry-run --json   # with serve running: no .spec paths
 ```
-
-## Layout
-
-```
-places/
-├── common/             non-place; merged into every place via rootDirs
-├── lobby/              Place — has default.project.json + tsconfig.build.json
-└── game/               Place — same shape
-
-tsconfig.base.json      shared compiler options + @common/* @lobby/* @game/* aliases
-```
-
-`places/common` is **never built standalone**. It only exists as a source tree that lobby and game pull in via `rootDirs: ["src", "../common/src"]`. Each Place's `default.project.json` mounts the compiled `common/` output as a sibling folder under each service.
 
 ## World geometry
 
@@ -67,254 +62,119 @@ Break things into **small, named pieces** with maximum control:
 - Never set `BasePart.Position` when assembling; always `CFrame` / `PivotTo` (Position depenetrates and refuses overlaps).
 - Play-mode instance edits do not persist — generate and author in Edit.
 
-## Path aliases
-
-Use these — never reach across places with relative paths.
-
-| Alias              | Resolves to                         |
-| ------------------ | ----------------------------------- |
-| `@common/shared`   | `places/common/src/shared` (barrel) |
-| `@common/server/*` | `places/common/src/server/*`        |
-| `@common/client/*` | `places/common/src/client/*`        |
-| `@lobby/shared`    | `places/lobby/src/shared` (barrel)  |
-| `@lobby/server/*`  | `places/lobby/src/server/*`         |
-| `@lobby/client/*`  | `places/lobby/src/client/*`         |
-| `@game/shared`     | `places/game/src/shared`            |
-| `@game/server/*`   | `places/game/src/server/*`          |
-| `@game/client/*`   | `places/game/src/client/*`          |
-
-## Composable Architecture (Core Principle)
-
-This template is built around composable architecture. The multi-place layout makes the principle more important, not less — `common/` services need to work across places, and each place's features must be self-contained.
-
-### Components are self-contained orchestrators
-
-- A component owns ALL logic for its feature (state, rules, events)
-- Components reach out to generic services only for capabilities they don't own
-- Components do NOT delegate feature logic to feature-specific services
-
-### Services are generic, reusable capabilities
-
-- Domain-agnostic (e.g., `DataStoreService`, not `LobbyMatchmakingService`)
-- A service shouldn't know about specific features that use it
-- Services provide "verbs" that any system can use
-
-### Three-Tier Module Layout
-
-| Layer      | Location                               | Purpose                                                                          |
-| ---------- | -------------------------------------- | -------------------------------------------------------------------------------- |
-| **Core**   | `places/common/src/shared/core/`       | Game-agnostic primitives (Clock, replication helpers) — reusable across projects |
-| **Domain** | `places/common/src/shared/{data,...}/` | Project-specific shared modules that follow the player across places             |
-| **Place**  | `places/<place>/src/shared/<place>/`   | Place-local modules — die when the server dies                                   |
-
-Core never references Domain. Domain never references a specific Place's modules. Each Place freely composes Core and Domain.
-
-### Example
-
-❌ **Wrong** (place-specific service in common):
-
-```
-places/common/src/server/services/LobbyMatchmakingService.ts  // only used by lobby
-```
-
-❌ **Wrong** (component delegating its core logic):
-
-```
-LobbyComponent → LobbyMatchmakingService (does all the lobby logic)
-```
-
-✅ **Correct** (composable):
-
-```
-LobbyStateService (self-contained, in places/lobby/)
-├── Countdown logic, teleport gating, state machine
-└── When teleporting → DataStoreService.preflushPlayer(player)  (generic, in common/)
-
-GameStateService (self-contained, in places/game/)
-├── Round timer, return-to-lobby logic
-└── When returning → DataStoreService.preflushPlayer(player)  (same generic service)
-```
-
-`DataStoreService` doesn't know about lobbies or rounds — it only knows about persisting player data and stamping session time. Both places use it the same way.
-
-### Event-Based Communication
-
-Components communicate through events/signals, not direct method calls on each other:
-
-**1. Direct Callbacks (local, same context)**
-Use callback functions or signal instances when modules share a context or have a natural parent-child relationship (e.g., `PlayerStateService.onPlayerLoaded(cb)`).
-
-**2. Global Event Bus (cross-system, decoupled)**
-Use for communication across unrelated systems. The Flamework networking layer is your bus across the server-client boundary; for server-internal cross-system events, use `@rbxts/signal`.
-
-**Rule of thumb:** If you'd need to hunt for a reference just to talk to something, use the event bus instead.
-
-### No Direct State Mutation
-
-Modules expose public methods or raise signals. No module should reach into another module and set its fields directly. The `DataManager.updateData(id, draft => ...)` pattern is the only correct way to mutate persistent data — never call the underlying atom directly from outside the manager. Same for `LobbyManager` and `GameManager`.
-
-### Decision Guide
-
-When designing a new system, ask:
-
-| Question                                               | If Yes →                                           |
-| ------------------------------------------------------ | -------------------------------------------------- |
-| Is this logic specific to one feature?                 | Put it in the component or place-local service     |
-| Could multiple features use this?                      | Make it a generic service in `common/server/`      |
-| Does the service name include a feature or place name? | Rename to be generic, or move it to that place     |
-| Does the component delegate its core logic?            | Refactor to be self-contained                      |
-| Is this state place-local or persistent?               | Place-local → place atom; persistent → `Data` type |
-
 ## Architecture
 
-### Persistent vs transient data — keep them separate
-
-| Lives in         | Where it goes                          | Persists across teleport? |
-| ---------------- | -------------------------------------- | ------------------------- |
-| `common/`        | `DataManager` atom, Lapis-backed       | ✅ yes                    |
-| `<place>/shared` | Place-local atom (`LobbyManager`, etc) | ❌ no                     |
-
-If a piece of state should follow the player from lobby → game → back, it goes in `places/common/src/shared/data/types.ts` (the `Data` type) and is mutated through `DataManager.updateData(userId, draft => ...)`.
-
-If a piece of state is server-local (countdown, round timer, who's alive in this match), it goes in the Place's own shared module and gets replicated through that Place's own delta channel.
-
-### Persistent data flow
-
 ```
-DataManager.updateData(userId, draft => { draft.profile.coins += 10; })
-   ▼
-dataAtom (Charm) ── effect ──▶ doc.write(...)  (Lapis in-memory buffer → DataStore)
-   ▼
-DataReplica.update → Squash buffer → Events.core.dataDelta(player, payload)
-   ▼
-client DataManager
+places/
+├── common/                  never built alone; compiled into every place
+│   ├── net/net.blink        Sync, SyncReady (RemoteScope COMMON)
+│   └── src/
+│       ├── server/systems/  players, data (Lapis + preflush), sync (charm-sync)
+│       ├── client/          state.ts (playerData), systems/sync, ui/Coins
+│       └── shared/          loader, scheduler, data/, sync.ts, constants/places.ts
+├── lobby/                   a place
+│   ├── default.project.json, test.project.json, jest.config.json, tsconfig*.json
+│   └── src/
+│       ├── server/          main.server.ts, systems/lobby (countdown, teleport)
+│       ├── client/          main.client.ts, systems/{lobby,ui}, ui/App
+│       └── shared/lobby/    lobbyAtom, LobbyManager, lobbyStatus
+└── game/                    a place, same shape
+    ├── net/net.blink        Spinners (RemoteScope GAME)
+    └── src/                 systems/{round,spinners,ui}, shared/{game,ecs}
 ```
 
-The `effect(() => doc.write(...))` in `DataStoreService.loadPlayer` is the reactive-write loop — every atom mutation queues a write. **Never call `doc.write` directly from your code.** Mutate the atom; the effect handles persistence.
+- Each place's `tsconfig.build.json` sets `rootDirs: ["src", "../common/src"]`; output is `places/<place>/out/{<place>,common}/src/...`. The project file mounts `common` beside `TS` in ServerScriptService, ReplicatedStorage and StarterPlayerScripts.
+- Import across folders with aliases, never `../../`: `@common/*`, `@lobby/*`, `@game/*` (`tsconfig.base.json`). Common never imports a place.
+- Persistent player data lives in common (`Data`, `DataManager`). Place-only state (countdown, round timer) lives in the place's own atom.
 
-### Cross-place teleport handoff
+### Loader and systems
 
-Before any `TeleportService.TeleportAsync`, call `dataStoreService.preflushPlayer(player)` for every player being teleported. This:
-
-1. Stamps accumulated session time into `data.player.totalPlayTime`
-2. Flushes the latest atom state into the Lapis in-memory buffer
-
-When the destination server tries to `collection.load(key)`, Lapis steals the session lock from the source server, which forces a buffer-to-DataStore save on its way out. The destination server then reads the freshly-saved data.
-
-**Don't use `TeleportData`/`SetTeleportData` for player state.** It's size-limited, tamperable, and gets stale. Use the DataStore + preflush flow.
-
-### Module augmentation for networking
-
-The shared `Events`/`Functions` types live in `@common/shared/network`. Each Place augments them:
+A module in a `systems/` folder is plain exports, all optional:
 
 ```ts
-// places/lobby/src/shared/network.ts
-declare module "@common/shared" {
-	interface ServerToClientEvents {
-		lobby: { sync: (payload: LobbyReplicationPayload) => void };
-	}
-}
+export const order = 30; // lower first; ties by name
+export function init() {} // every init runs before any start
+export function start() {} // own thread, may yield
+export function step(dt: number) {} // per frame, in order
 ```
 
-`common` doesn't know about lobby or game — but `Events.lobby.sync` is fully typed inside lobby code. Adding a new event to a Place is one `declare module` block + a usage site.
+`main.server.ts` / `main.client.ts` call `load(systemsOf(script), scheduler)`: common's `systems` and the place's are loaded as one list, sorted by `order`. All `init`s run, every `step` goes to the `Scheduler` (Heartbeat on the server, RenderStepped on the client, each wrapped in a profiler label and pcall), then every `start` is spawned. Register hooks (`onPlayerAdded`, `addSync`) in `init`.
 
-### `PlayerStateService` is the lifecycle hub
+Server order: players 0, data 10, sync 20, lobby/round/spinners 30. Client order: sync 0, lobby/round 10, spinners 30, ui 50.
 
-Don't connect `Players.PlayerAdded` directly. Use:
+### Blink
 
-- `playerStateService.onPlayerAdded(cb)` — fires immediately for already-joined players
-- `playerStateService.onPlayerLoaded(cb)` — fires after `DataStoreService` has loaded their doc
-- `playerStateService.onPlayerRemoving(cb)`
+- One `.blink` per place plus common's. Each has its own `RemoteScope`, so their remotes never clash, and a place's network holds only common's events and its own.
+- `bun run net` (also build, check, watch) writes `places/<x>/src/{server,client}/net.luau` + `.d.ts` (gitignored). rbxtsc copies them into `out/`.
+- Import with `import * as Net from "../net"` from `src/server` or `src/client` code (common's or the place's own).
+- A place with no events of its own has no `.blink` (lobby). Add `places/<place>/net/net.blink` and the scripts pick it up.
+- Shared structs: a types-only `.blink` in `places/common/net`, `import`ed by the files that need it. An `import` copies events too, so keep events out of it.
+- Validate every client→server value on the server.
 
-`DataReplicationService` listens on `playerLoaded` so the initial snapshot only goes after data exists. Anything that depends on player data should use `onPlayerLoaded`.
+### Charm and charm-sync
 
-### Studio mock data
+- State lives in atoms. Update with a new value (`produce()`, `DataManager.updateData`); never mutate what you read. Don't yield inside `effect()`.
+- `common/src/server/systems/sync.ts` sends charm-sync patches over common's Blink `Sync` event (typed `unknown`: Blink passes it as a plain remote argument, so charm-sync's array fix applies; removed values arrive as `None`). A client is added when it fires `SyncReady`.
+- Sync more state: server `addSync(() => ({ lobby: lobbyAtom }))` (or per player: `(player) => ({ [key]: selector })`), client `client.addSignals({ lobby: lobbyAtom })`, both in `init`. Keys are unique; per-player keys include the user id (`data-<userId>`).
 
-`places/common/src/server/data/constants.ts` sets `USE_MOCK_DATA = RunService.IsStudio()`. In Studio, `DataStoreService` skips the real DataStore — players load default data immediately, no session locks. This is what makes two-Studio teleport-testing work.
+### jecs (game place)
 
-To test real persistence in Studio, change the constant to `false` (and accept that two Studio instances will fight over the same player's session lock).
+- Components are preregistered in `places/game/src/shared/ecs/components.ts` (`jecs.component()`), so any world made after that module loads has them, test worlds included.
+- Systems are functions of `(world, dt)`; `spin` runs on both sides.
+- The server owns three spinners and sends `Spinners` (full snapshot, 10 Hz, unreliable). The client mirrors them into its world, makes a Part per entity (destroyed by an `OnRemove` hook) and draws them each frame.
 
-## Studio sync (Gate)
+### Vide
 
-[Gate](https://github.com/StephenSHorton/gate) replaces Rojo. Install: `rokit install` (pinned in `rokit.toml`), then `gate plugin install` once (Studio loads it on next start). The plugin auto-connects to a running `gate serve`.
+- `tsconfig.base.json` sets `jsx: "react"`, `jsxFactory: "Vide.jsx"`, `jsxFragmentFactory: "Vide.Fragment"`. Every `.tsx` imports `Vide` (with the biome-ignore comment).
+- Components run once. Reactive props are functions: ``Text={() => `${coins()} coins`}``. Read an atom with `useAtom` from `@rbxts/vide-charm`. Clean up with `cleanup(() => janitor.Destroy())`.
+- Each place mounts its own `ui/App.tsx`; shared pieces (`Coins`) live in `common/src/client/ui`.
 
-- One `bun run serve` handles both places. Each `places/<place>/default.project.json` must list its place in `servePlaceIds`, or serve refuses to start.
-- Nothing syncs on file change. After a build, `bun run push:<place>` (or `push:all`). `gate push` exits 0 ok, 1 error, 2 some scripts refused; `--dry-run --json` shows what would change.
-- Gate 3-way merges Studio edits and refuses clashes; never pass `--force` (it drops Studio edits) unless asked. `--adopt` takes over scripts an old Rojo sync left.
-- `gate status --json` shows what the serve holds.
-- The project files stay Rojo format: rbxtsc reads them to map output paths, and gate reads them to sync.
+### Saving and teleports
 
-### Local library development
+- `common/src/server/systems/data.ts`: one Lapis document per player. An `effect` writes every `DataManager` change to it; play time is stamped before close. Migrations are append-only.
+- In Studio a mock store is used (`USE_MOCK_DATA = RunService.IsStudio()`), so two Studio instances can teleport-test without lock fights.
+- Before `TeleportService.TeleportAsync`, call `preflush(player)` for each player: it stamps play time and the effect writes the latest data. The destination server steals the session lock and reads it. Teleport only players where `isLoaded(player)`. Never carry player state in TeleportData.
+- Real place ids go in `places/common/src/shared/constants/places.ts`.
 
-To develop an `@rbxts/*` library alongside this project, junction `node_modules/@rbxts/<lib>/` to the library repo, or point the project at the library's real `out/`:
+### Janitor
+
+Use `@rbxts/janitor` for connections and instances. `players.ts` gives each player a Janitor that is destroyed when they leave: `onPlayerAdded((player, janitor) => janitor.Add(...))`.
+
+## Tests
+
+Specs sit beside the code (`foo.spec.ts`, `.spec.tsx` for Vide) and import from `@rbxts/jest-globals`. Each place runs its own specs plus common's with [jest-roblox-cli](https://github.com/christopher-buss/jest-roblox-cli) (`studio-cli` backend: a hidden Studio of its own, Run mode, a place built from `places/<place>/test.project.json`). It never touches an open Studio or Team Create.
+
+- PC: `hearth run -- bun run test` (or `test:lobby` / `test:game`). One run at a time per machine.
+- Run `jest-roblox` from the place folder; its paths are relative to the working folder.
+- Mac (no Studio): `cd places/<place> && jest-roblox --backend open-cloud` against a scratch universe, never the real game.
+- Exit codes: 0 pass, 1 failed, 2 config/backend error, 3 Roblox failed. Output: `places/<place>/.jest-roblox/last-run.log`.
+
+Details: `.claude/skills/tests/SKILL.md`.
+
+## Adding a place
+
+1. Copy `places/lobby` to `places/<new>`; rename `name` in both project files and set `servePlaceIds`.
+2. Add `@<new>/*` to `tsconfig.base.json` paths.
+3. Add `build:<new>`, `check:<new>`, `watch:<new>`, `test:<new>`, `push:<new>` to `package.json` and its project to `serve`.
+4. Need events? Add `places/<new>/net/net.blink` with its own `RemoteScope`.
+5. Add the place id to `places/common/src/shared/constants/places.ts`.
+
+## Local library development
+
+Junction the library into `node_modules/@rbxts/<lib>/`, or point the project at its real `out/`:
 
 ```json
 "@rbxts": {
-  "$path": "../../node_modules/@rbxts",
-  "<lib>": { "$className": "Folder", "out": { "$path": "../../../<lib>/out" } }
+	"$path": "../../node_modules/@rbxts",
+	"<lib>": { "$className": "Folder", "out": { "$path": "../../../<lib>/out" } }
 }
 ```
 
-`../../` is the repo root, `../../../` its parent. After rebuilding the library, `bun run push:all`.
+`../../` is the repo root. After rebuilding the library, `bun run push:all`.
 
 ## Code style
 
-- **Tabs**, **double quotes** (Biome enforces). `@rbxts/biome-plugin-roblox-ts` covers the roblox-ts Grit rules (plugin paths listed in `biome.json` — Biome 2.6 still resolves `extends` plugin paths relative to the project). ESLint still runs `eslint-plugin-roblox-ts` for the type-aware leftovers. Node helper scripts under `scripts/` have the linter disabled.
-- Use `@rbxts/maid` for connection cleanup. Never manually track `RBXScriptConnection`s.
-- Prefer `produce` from `@rbxts/immut` for state mutations (already used by `DataManager.updateData`, `LobbyManager.updateState`). Charm 0.11 freezes atom values in Studio — never mutate a table you just read from an atom, and do not yield inside `effect()`.
-- Per-feature networking — define events on the place that owns them via module augmentation, not in a single monolith.
-- Barrel `index.ts` files in every directory; import `from "@common/shared"` not `from "@common/shared/data/state/manager"`.
-- **One module per file.** File name matches the primary export.
-- **Keep modules small.** If a module is doing two distinct things, split it.
-
-## Cleanup with Maid
-
-```ts
-import Maid from "@rbxts/maid";
-
-@Service({})
-export class ExampleService {
-  private readonly maid = new Maid();
-
-  onStart() {
-    this.maid.GiveTask(SomeSignal.Connect(() => { ... }));
-  }
-}
-```
-
-For per-player cleanup, use a `Map<Player, Maid>` and clear on `onPlayerRemoving`.
-
-## Adding a new persistent field
-
-1. Add it to `IS_PROFILE_DATA` (or `IS_PLAYER_DATA`) in `places/common/src/shared/data/types.ts`.
-2. Add the default value to `DEFAULT_PROFILE_DATA` (or `DEFAULT_PLAYER_DATA`).
-3. Append a migration to the `migrations` array in `places/common/src/server/data/store.service.ts`:
-
-   ```ts
-   migrations: [
-     (data): Data => normalizeData(data as Partial<Data>),
-     (data): Data => normalizeData(data as Partial<Data>),  // ← new entry
-   ],
-   ```
-
-   `normalizeData` fills missing fields from defaults — works as a universal "added a new field" migration. For renames or transforms, write a custom migration before the normalize step.
-
-**Never edit existing migration entries** once they've shipped. Append only.
-
-## Adding a new Place
-
-1. Copy `places/game` to `places/<new>`, rename in `default.project.json`.
-2. Add `@<new>/*` to `tsconfig.base.json` paths.
-3. Add `build:<new>`, `watch:<new>`, `push:<new>` to `package.json`, add its project to `serve`, and set its `servePlaceIds`.
-4. Add a `<new>/src/shared/network.ts` with `declare module "@common/shared"` augmentations.
-5. Add the place ID to `places/common/src/shared/constants/places.ts`.
-
-## Don't
-
-- Don't edit `places/common/src/shared/constants/build.ts` — it's auto-generated.
-- Don't reach across places with relative paths (`../../game`); use aliases.
-- Don't connect `Players.PlayerAdded` directly in feature code; use `PlayerStateService`.
-- Don't pass player state via `TeleportData`; let it follow through Lapis.
-- Don't edit historical migration entries.
-- Don't merge persistent + transient state in the same atom.
-- Don't expect a build to reach Studio by itself — run `bun run push:<place>` after it.
+- **Biome** formats (tabs, double quotes) and lints with `@rbxts/biome-plugin-roblox-ts` (plugin paths in `biome.json`). It also formats Markdown: run `bun run format` after editing docs. `scripts/` has the linter off.
+- **ESLint** with `eslint-plugin-roblox-ts` for type-aware rules.
+- Prefix unused variables with `_`. One module per file; keep modules small.
+- Don't edit `places/common/src/shared/constants/build.ts` or the generated `net.luau` / `net.d.ts`.

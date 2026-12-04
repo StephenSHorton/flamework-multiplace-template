@@ -2,7 +2,16 @@ node_modules/
 places/*/node_modules/
 places/*/out/
 places/*/include/
-places/*/flamework.build
 places/common/src/shared/constants/build.ts
 .DS_Store
 .claude/worktrees/
+# Blink output, generated from places/*/net/net.blink by `bun run net`
+places/*/src/server/net.luau
+places/*/src/server/net.d.ts
+places/*/src/client/net.luau
+places/*/src/client/net.d.ts
+.jest-roblox/
+places/*/.jest-roblox/
+coverage/
+.gate/
+sourcemap.json

@@ -6,3 +6,6 @@ export const gameAtom = atom<GameState>({
 	timeRemaining: 60,
 	players: 0,
 });
+
+/** charm-sync key for gameAtom. */
+export const GAME_SYNC_KEY = "game";

@@ -1,9 +1,10 @@
 import { BUILD_HASH, BUILD_TIME } from "@common/shared/constants/build";
-import { Flamework } from "@flamework/core";
+import { load, systemsOf } from "@common/shared/loader";
+import { Scheduler } from "@common/shared/scheduler";
+import { RunService } from "@rbxts/services";
 
-print(`[CLIENT] Build: ${BUILD_HASH} (${BUILD_TIME})`);
+print(`[CLIENT] lobby build: ${BUILD_HASH} (${BUILD_TIME})`);
 
-Flamework.addPaths("places/lobby/src/client");
-Flamework.addPaths("places/common/src/client");
-
-Flamework.ignite();
+const scheduler = new Scheduler();
+load(systemsOf(script), scheduler);
+scheduler.run(RunService.RenderStepped);
