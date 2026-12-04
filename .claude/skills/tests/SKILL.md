@@ -37,3 +37,5 @@ Each place is its own test run. Common specs compile into every place, so they r
 Specs and the jest packages never reach the live places: each `default.project.json` `globIgnorePaths` drops them. Check with `gate push --project places/<place>/default.project.json --dry-run --json` (no `.spec` paths).
 
 Upstream skill and references: `skills/jest-roblox-cli` in the jest-roblox-cli repo.
+
+- The test place uses a patched copy of the roblox-ts runtime (`scripts/test-runtime.ts`, roblox-ts#3011): without it every spec file after the first fails with "Invalid module access". The game's own runtime is untouched.
