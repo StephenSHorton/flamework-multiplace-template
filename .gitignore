@@ -10,8 +10,6 @@ places/*/src/server/net.luau
 places/*/src/server/net.d.ts
 places/*/src/client/net.luau
 places/*/src/client/net.d.ts
-.jest-roblox/
-places/*/.jest-roblox/
 coverage/
 .gate/
 sourcemap.json
